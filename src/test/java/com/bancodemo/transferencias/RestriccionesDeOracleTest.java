@@ -68,6 +68,15 @@ class RestriccionesDeOracleTest {
     }
 
     @Test
+    void unaClaveDeIdempotenciaNoSeGuardaSinSuTransferencia() {
+        jdbc.update("INSERT INTO claves_idempotencia (clave, huella) VALUES (SYS_GUID(), HEXTORAW(?))", "00".repeat(32));
+
+        // Hace ahora la comprobación que Oracle deja para el momento de confirmar.
+        assertThatThrownBy(() -> jdbc.execute("SET CONSTRAINTS ALL IMMEDIATE"))
+                .hasMessageContaining("CK_CLAVES_IDEMPOTENCIA_TRANSF");
+    }
+
+    @Test
     void losApuntesNoSeModifican() {
         assertThatThrownBy(() -> jdbc.update("UPDATE apuntes SET importe = importe + 1"))
                 .hasMessageContaining("ORA-20001");
