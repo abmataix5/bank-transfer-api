@@ -3,7 +3,7 @@
 API que mueve dinero entre cuentas del mismo banco sin perderlo, duplicarlo ni dejar operaciones a medias.
 Hecha con Java, Spring Boot y Oracle. Todos los datos son ficticios.
 
-El proyecto está en construcción. Ya se pueden consultar cuentas y movimientos. Las transferencias son lo siguiente.
+El proyecto está en construcción. Ya se pueden consultar cuentas y hacer transferencias. Lo siguiente es la concurrencia y la idempotencia, y después los usuarios y permisos.
 
 ## Qué necesitas
 
@@ -49,6 +49,8 @@ La API se para con `Ctrl+C` y Oracle con `docker compose stop`.
 |---|---|
 | `GET /cuentas` | Ver las cuentas de clientes |
 | `GET /cuentas/{numero}/movimientos?pagina=0&tamano=20` | Ver los movimientos de una cuenta, del más reciente al más antiguo. Máximo 100 por página |
+| `POST /transferencias` | Hacer una transferencia |
+| `GET /transferencias/{id}` | Ver una transferencia |
 
 La base de datos arranca con cuentas y movimientos ficticios:
 
@@ -77,9 +79,37 @@ curl http://localhost:8080/cuentas/ES1999990001470000001001/movimientos
 
 El ejemplo muestra solo el primer movimiento. Los importes van como texto para que ningún cliente los convierta en números de coma flotante.
 
+### Hacer una transferencia
+
+```bash
+curl -i http://localhost:8080/transferencias \
+  -H 'Content-Type: application/json' \
+  -d '{"origen": "ES1999990001470000001001", "destino": "ES2799990001460000001003", "importe": "25.50", "concepto": "Entradas"}'
+```
+
+| Caso | Código |
+|---|---|
+| Transferencia hecha | 201 |
+| Datos no válidos, o la misma cuenta en origen y destino | 400 |
+| La cuenta de origen no existe | 404 |
+| La cuenta de destino no existe o está bloqueada | 422 |
+| Cuenta de origen bloqueada o saldo insuficiente | 422 |
+
+Todos los errores usan `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) y no muestran detalles internos:
+
+```json
+{
+  "detail": "No hay saldo suficiente",
+  "status": 422,
+  "title": "Unprocessable Content",
+  "codigo": "SALDO_INSUFICIENTE"
+}
+```
+
 ## Cómo se guarda el dinero
 
 - Cada transferencia genera dos apuntes: un debe en la cuenta de origen y un haber en la de destino, por el mismo importe.
+- La transferencia, sus dos apuntes y los dos saldos se guardan en una sola transacción. Un test provoca un fallo entre el debe y el haber y comprueba que no queda nada guardado.
 - El saldo de una cuenta coincide siempre con la suma de sus haberes menos sus debes.
 - Los saldos iniciales salen de una cuenta interna del banco, que puede ser negativa. Por eso la suma de todos los saldos es cero.
 - Oracle protege estas reglas por su cuenta: impide saldos negativos en cuentas de clientes, y también modificar o borrar apuntes.
