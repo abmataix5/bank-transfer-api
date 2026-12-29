@@ -1,0 +1,20 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23.26.3-slim
+    ports:
+      # Solo accesible desde este equipo. 1522 para no chocar con otros Oracle locales.
+      - "127.0.0.1:1522:1521"
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_CLAVE_ADMIN:?Falta en .env. Copia .env.example a .env}
+      APP_USER: ${DB_USUARIO:?Falta en .env. Copia .env.example a .env}
+      APP_USER_PASSWORD: ${DB_CLAVE:?Falta en .env. Copia .env.example a .env}
+    volumes:
+      - oracle_datos:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  oracle_datos:
