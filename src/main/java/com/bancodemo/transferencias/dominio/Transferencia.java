@@ -2,6 +2,7 @@ package com.bancodemo.transferencias.dominio;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -44,6 +45,16 @@ public class Transferencia {
 
     /** Lo necesita JPA para reconstruir la entidad. */
     protected Transferencia() {
+    }
+
+    public Transferencia(Cuenta origen, Cuenta destino, BigDecimal importe, String concepto) {
+        this.identificador = UUID.randomUUID();
+        this.origen = origen;
+        this.destino = destino;
+        this.importe = importe;
+        this.concepto = concepto;
+        // Oracle guarda microsegundos. Sin recortar, la primera respuesta y las siguientes no coincidirían.
+        this.fecha = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public Long getId() {

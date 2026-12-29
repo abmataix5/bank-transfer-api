@@ -48,6 +48,15 @@ public class Apunte {
     protected Apunte() {
     }
 
+    /** Hay que crearlo después de cambiar el saldo de la cuenta, porque guarda cómo ha quedado. */
+    public Apunte(Transferencia transferencia, Cuenta cuenta, TipoApunte tipo) {
+        this.transferencia = transferencia;
+        this.cuenta = cuenta;
+        this.tipo = tipo;
+        this.importe = transferencia.getImporte();
+        this.saldoPosterior = cuenta.getSaldo();
+    }
+
     public Long getId() {
         return id;
     }

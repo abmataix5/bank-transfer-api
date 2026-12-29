@@ -40,6 +40,14 @@ public class Cuenta {
     protected Cuenta() {
     }
 
+    public void sumar(BigDecimal importe) {
+        saldo = saldo.add(importe);
+    }
+
+    public void restar(BigDecimal importe) {
+        saldo = saldo.subtract(importe);
+    }
+
     public Long getId() {
         return id;
     }
