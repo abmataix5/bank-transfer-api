@@ -59,6 +59,22 @@ class CuentasDePrueba {
                 """, Integer.class, numero);
     }
 
+    BigDecimal saldoSegunApuntes(String numero) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(CASE a.tipo WHEN 'HABER' THEN a.importe ELSE -a.importe END), 0)
+                FROM apuntes a JOIN cuentas c ON c.id = a.cuenta_id WHERE c.numero = ?
+                """, BigDecimal.class, numero);
+    }
+
+    boolean existeLaClave(UUID clave) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM claves_idempotencia WHERE clave = HEXTORAW(?)",
+                Integer.class, clave.toString().replace("-", "")) == 1;
+    }
+
+    BigDecimal dineroTotal() {
+        return jdbc.queryForObject("SELECT SUM(saldo) FROM cuentas", BigDecimal.class);
+    }
+
     private void ingresarDesdeElBanco(String numero, BigDecimal importe) {
         String identificador = UUID.randomUUID().toString().replace("-", "");
         jdbc.update("UPDATE cuentas SET saldo = saldo - ? WHERE numero = ?", importe, CuentasDeEjemplo.BANCO);

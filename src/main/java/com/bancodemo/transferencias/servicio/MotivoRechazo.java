@@ -7,7 +7,8 @@ public enum MotivoRechazo {
     ORIGEN_BLOQUEADO("La cuenta de origen está bloqueada"),
     /** No distingue si la cuenta no existe o está bloqueada: el estado de una cuenta ajena es privado. */
     DESTINO_NO_DISPONIBLE("La cuenta de destino no puede recibir transferencias"),
-    SALDO_INSUFICIENTE("No hay saldo suficiente");
+    SALDO_INSUFICIENTE("No hay saldo suficiente"),
+    CLAVE_REUTILIZADA("La clave de idempotencia ya se usó con otros datos");
 
     private final String mensaje;
 

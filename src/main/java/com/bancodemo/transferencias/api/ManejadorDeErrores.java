@@ -3,13 +3,18 @@ package com.bancodemo.transferencias.api;
 import java.util.Map;
 import java.util.TreeMap;
 
+import org.hibernate.TransactionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -29,6 +34,7 @@ import com.bancodemo.transferencias.servicio.TransferenciaRechazadaException;
 class ManejadorDeErrores extends ResponseEntityExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(ManejadorDeErrores.class);
+    private static final String SEGUNDOS_PARA_REINTENTAR = "1";
 
     @ExceptionHandler
     ProblemDetail transferenciaRechazada(TransferenciaRechazadaException ex) {
@@ -40,6 +46,28 @@ class ManejadorDeErrores extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail recursoNoEncontrado(RecursoNoEncontradoException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    /** Cuenta ocupada demasiado tiempo u Oracle sin responder. Repetir con la misma clave no duplica la transferencia. */
+    @ExceptionHandler({
+            PessimisticLockingFailureException.class,
+            DataAccessResourceFailureException.class,
+            CannotCreateTransactionException.class})
+    ResponseEntity<ProblemDetail> ocupado(Exception ex) {
+        LOG.warn("Operación no completada: cuenta ocupada u Oracle sin responder", ex);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, SEGUNDOS_PARA_REINTENTAR)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                        "El servicio está ocupado. Repite la petición con la misma clave de idempotencia"));
+    }
+
+    /** Si se pierde la conexión, tampoco se puede confirmar ni deshacer: Oracle deshace al ver que se ha cortado. */
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> errorDeJpa(JpaSystemException ex) {
+        if (ex.getCause() instanceof TransactionException) {
+            return ocupado(ex);
+        }
+        return ResponseEntity.internalServerError().body(errorInesperado(ex));
     }
 
     @ExceptionHandler
@@ -68,7 +96,8 @@ class ManejadorDeErrores extends ResponseEntityExceptionHandler {
         return switch (motivo) {
             case CUENTAS_IGUALES -> HttpStatus.BAD_REQUEST;
             case ORIGEN_NO_ENCONTRADO -> HttpStatus.NOT_FOUND;
-            case ORIGEN_BLOQUEADO, DESTINO_NO_DISPONIBLE, SALDO_INSUFICIENTE -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case ORIGEN_BLOQUEADO, DESTINO_NO_DISPONIBLE, SALDO_INSUFICIENTE, CLAVE_REUTILIZADA ->
+                    HttpStatus.UNPROCESSABLE_CONTENT;
         };
     }
 }

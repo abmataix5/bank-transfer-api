@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class FalloAMitadTest {
         String origen = cuentas.crear("100.00");
         String destino = cuentas.crear("0");
         int apuntesAntes = cuentas.apuntes(origen);
+        UUID clave = UUID.randomUUID();
         AtomicBoolean habiaCambiosEnOracle = new AtomicBoolean();
 
         doAnswer(llamada -> {
@@ -50,11 +52,15 @@ class FalloAMitadTest {
             entityManager.flush();
             habiaCambiosEnOracle.set(cuentas.transferenciasDesde(origen) == 1
                     && cuentas.apuntes(origen) == apuntesAntes + 1
-                    && cuentas.saldo(origen).intValueExact() == 70);
+                    && cuentas.saldo(origen).intValueExact() == 70
+                    && cuentas.existeLaClave(clave));
             throw new IllegalStateException("fallo provocado por el test");
         }).when(apuntes).save(argThat(apunte -> apunte != null && apunte.getTipo() == TipoApunte.HABER));
 
-        mockMvc.perform(post("/transferencias").contentType(MediaType.APPLICATION_JSON).content("""
+        mockMvc.perform(post("/transferencias")
+                        .header("Idempotency-Key", clave)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
                         {"origen": "%s", "destino": "%s", "importe": "30.00", "concepto": "Prueba"}
                         """.formatted(origen, destino)))
                 .andExpect(status().isInternalServerError())
@@ -67,5 +73,6 @@ class FalloAMitadTest {
         assertThat(cuentas.transferenciasDesde(origen)).isZero();
         assertThat(cuentas.apuntes(origen)).isEqualTo(apuntesAntes);
         assertThat(cuentas.apuntes(destino)).isZero();
+        assertThat(cuentas.existeLaClave(clave)).as("la clave queda libre para reintentar").isFalse();
     }
 }

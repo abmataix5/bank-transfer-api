@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,8 +29,9 @@ public class TransferenciaController {
     }
 
     @PostMapping
-    public ResponseEntity<TransferenciaRespuesta> transferir(@Valid @RequestBody SolicitudTransferencia solicitud) {
-        TransferenciaRespuesta transferencia = transferencias.transferir(solicitud);
+    public ResponseEntity<TransferenciaRespuesta> transferir(
+            @RequestHeader("Idempotency-Key") UUID clave, @Valid @RequestBody SolicitudTransferencia solicitud) {
+        TransferenciaRespuesta transferencia = transferencias.transferir(clave, solicitud);
         return ResponseEntity.created(URI.create("/transferencias/" + transferencia.id())).body(transferencia);
     }
 

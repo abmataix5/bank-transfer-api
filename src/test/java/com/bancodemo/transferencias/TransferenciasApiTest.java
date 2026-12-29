@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -197,7 +199,10 @@ class TransferenciasApiTest {
     }
 
     private ResultActions enviar(String cuerpo) throws Exception {
-        return mockMvc.perform(post("/transferencias").contentType(MediaType.APPLICATION_JSON).content(cuerpo));
+        return mockMvc.perform(post("/transferencias")
+                .header("Idempotency-Key", UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cuerpo));
     }
 
     private ResultActions esProblema(ResultActions respuesta, int estado) throws Exception {
