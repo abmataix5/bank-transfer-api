@@ -3,7 +3,7 @@
 API que mueve dinero entre cuentas del mismo banco sin perderlo, duplicarlo ni dejar operaciones a medias.
 Hecha con Java, Spring Boot y Oracle. Todos los datos son ficticios.
 
-El proyecto está en construcción. De momento está hecha la base: la API arranca, se conecta a Oracle y comprueba su estado.
+El proyecto está en construcción. Ya se pueden consultar cuentas y movimientos. Las transferencias son lo siguiente.
 
 ## Qué necesitas
 
@@ -42,6 +42,47 @@ Maven no hace falta: `./mvnw` descarga la versión correcta la primera vez.
    Tiene que aparecer `"status":"UP"` en general y también dentro de `"db"`.
 
 La API se para con `Ctrl+C` y Oracle con `docker compose stop`.
+
+## Endpoints
+
+| Método y ruta | Para qué |
+|---|---|
+| `GET /cuentas` | Ver las cuentas de clientes |
+| `GET /cuentas/{numero}/movimientos?pagina=0&tamano=20` | Ver los movimientos de una cuenta, del más reciente al más antiguo. Máximo 100 por página |
+
+La base de datos arranca con cuentas y movimientos ficticios:
+
+```bash
+curl http://localhost:8080/cuentas/ES1999990001470000001001/movimientos
+```
+
+```json
+{
+  "elementos": [
+    {
+      "transferencia": "4a5c1f0e-6a0b-4c55-9d0e-0f6f3c1b2a77",
+      "fecha": "2026-01-15T08:00:00Z",
+      "tipo": "HABER",
+      "concepto": "Ahorro para el viaje",
+      "importe": "600.00",
+      "saldoPosterior": "1889.85"
+    }
+  ],
+  "pagina": 0,
+  "tamano": 20,
+  "totalElementos": 4,
+  "totalPaginas": 1
+}
+```
+
+El ejemplo muestra solo el primer movimiento. Los importes van como texto para que ningún cliente los convierta en números de coma flotante.
+
+## Cómo se guarda el dinero
+
+- Cada transferencia genera dos apuntes: un debe en la cuenta de origen y un haber en la de destino, por el mismo importe.
+- El saldo de una cuenta coincide siempre con la suma de sus haberes menos sus debes.
+- Los saldos iniciales salen de una cuenta interna del banco, que puede ser negativa. Por eso la suma de todos los saldos es cero.
+- Oracle protege estas reglas por su cuenta: impide saldos negativos en cuentas de clientes, y también modificar o borrar apuntes.
 
 ## Tests
 
