@@ -6,7 +6,10 @@ import static com.bancodemo.transferencias.CuentasDeEjemplo.BANCO;
 import static com.bancodemo.transferencias.CuentasDeEjemplo.LUIS;
 import static com.bancodemo.transferencias.CuentasDeEjemplo.MARTA_BLOQUEADA;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -27,17 +30,18 @@ class CuentasApiTest {
     void listaLasCuentasDeClientesSinLaCuentaInternaDelBanco() throws Exception {
         mockMvc.perform(get("/cuentas"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].numero", contains(ANA_CORRIENTE, LUIS, ANA_AHORRO, MARTA_BLOQUEADA)));
+                .andExpect(jsonPath("$[*].numero", hasItems(ANA_CORRIENTE, LUIS, ANA_AHORRO, MARTA_BLOQUEADA)))
+                .andExpect(jsonPath("$[*].numero", not(hasItem(BANCO))));
     }
 
     @Test
     void muestraElSaldoComoTextoConDosDecimales() throws Exception {
         mockMvc.perform(get("/cuentas"))
-                .andExpect(jsonPath("$[0].titular").value("Ana García"))
-                .andExpect(jsonPath("$[0].estado").value("ACTIVA"))
-                .andExpect(jsonPath("$[0].saldo").value("1889.85"))
-                .andExpect(jsonPath("$[2].saldo").value("4400.00"))
-                .andExpect(jsonPath("$[3].estado").value("BLOQUEADA"));
+                .andExpect(jsonPath(campo(ANA_CORRIENTE, "titular")).value("Ana García"))
+                .andExpect(jsonPath(campo(ANA_CORRIENTE, "estado")).value("ACTIVA"))
+                .andExpect(jsonPath(campo(ANA_CORRIENTE, "saldo")).value("1889.85"))
+                .andExpect(jsonPath(campo(ANA_AHORRO, "saldo")).value("4400.00"))
+                .andExpect(jsonPath(campo(MARTA_BLOQUEADA, "estado")).value("BLOQUEADA"));
     }
 
     @Test
@@ -95,5 +99,9 @@ class CuentasApiTest {
     void responde404AlPedirLosMovimientosDeLaCuentaInterna() throws Exception {
         mockMvc.perform(get(MOVIMIENTOS, BANCO))
                 .andExpect(status().isNotFound());
+    }
+
+    private static String campo(String numero, String campo) {
+        return "$[?(@.numero == '%s')].%s".formatted(numero, campo);
     }
 }

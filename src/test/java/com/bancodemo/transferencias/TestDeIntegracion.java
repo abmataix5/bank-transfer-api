@@ -11,12 +11,11 @@ import org.springframework.context.annotation.Import;
 
 /**
  * Arranca la aplicación completa contra un Oracle real.
- * Al compartir configuración, todas las clases de test reutilizan el mismo contenedor.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(OracleDePruebas.class)
+@Import({OracleDePruebas.class, CuentasDePrueba.class})
 public @interface TestDeIntegracion {
 }
