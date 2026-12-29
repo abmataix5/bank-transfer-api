@@ -3,7 +3,39 @@
 API que mueve dinero entre cuentas del mismo banco sin perderlo, duplicarlo ni dejar operaciones a medias.
 Hecha con Java, Spring Boot y Oracle. Todos los datos son ficticios.
 
-Los tests demuestran que una petición repetida mueve el dinero una sola vez, que las transferencias simultáneas no gastan más de lo que hay y que un cliente no puede ver ni mover el dinero de otro.
+[![Tests](https://github.com/abmataix5/bank-transfer-api/actions/workflows/tests.yml/badge.svg)](https://github.com/abmataix5/bank-transfer-api/actions/workflows/tests.yml)
+
+## El problema
+
+Mover dinero parece restar en una cuenta y sumar en otra. Falla cuando el cliente pulsa «Enviar» dos veces, cuando dos transferencias gastan el mismo saldo a la vez o cuando algo se rompe a mitad. Este proyecto lo resuelve y lo demuestra con tests:
+
+| Prueba | Resultado |
+|---|---|
+| **Repetición:** 20 peticiones iguales a la vez | Una sola transferencia y 20 respuestas iguales |
+| **Concurrencia:** 20 transferencias de 10 € a la vez con un saldo de 100 € | 10 hechas y 10 rechazadas |
+| **Concurrencia:** 40 transferencias cruzadas entre dos cuentas | Todas hechas, sin interbloqueos |
+| **Fallo a mitad:** un error entre el debe y el haber | No queda nada guardado |
+
+## Cómo funciona una transferencia
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant A as API
+    participant B as Oracle
+    C->>A: POST /transferencias + token + Idempotency-Key
+    A->>A: Comprueba el token y los datos
+    A->>B: Abre una transacción
+    A->>B: Bloquea las dos cuentas, siempre en el mismo orden
+    A->>A: Comprueba que la cuenta de origen es del usuario
+    A->>B: Guarda la clave de idempotencia
+    A->>A: Comprueba estado y saldo
+    A->>B: Guarda transferencia, dos apuntes, saldos y auditoría
+    A->>B: Confirma la transacción
+    A-->>C: 201 con la transferencia
+```
+
+El porqué de cada elección, con sus inconvenientes, está en [docs/decisiones.md](docs/decisiones.md).
 
 ## Qué necesitas
 
@@ -53,6 +85,8 @@ La API se para con `Ctrl+C` y Oracle con `docker compose stop`.
 | `POST /transferencias` | Hacer una transferencia | Titular de la cuenta de origen |
 | `GET /transferencias/{id}` | Ver una transferencia | Titular de origen o destino |
 | `GET /auditoria?pagina=0&tamano=20` | Ver transferencias hechas, rechazos e inicios de sesión fallidos | Auditor |
+
+Con la API en marcha, la documentación completa está en <http://localhost:8080/swagger-ui.html>. Solo se activa con el perfil `desarrollo`.
 
 ### Iniciar sesión
 
@@ -151,12 +185,6 @@ Todos los errores usan `application/problem+json` ([RFC 9457](https://www.rfc-ed
 - **Una transferencia por clave.** Una restricción única de Oracle lo garantiza, aunque haya varias copias de la API en marcha.
 - **Un rechazo no gasta la clave.** Se deshace con todo lo demás, y se puede reintentar cuando haya saldo.
 
-| Prueba | Resultado |
-|---|---|
-| 20 transferencias simultáneas de 10 € con un saldo de 100 € | 10 hechas y 10 rechazadas |
-| 20 peticiones iguales simultáneas | Una sola transferencia y 20 respuestas iguales |
-| 40 transferencias cruzadas entre dos cuentas | Todas hechas, sin interbloqueos |
-
 ## Seguridad y auditoría
 
 - **El usuario sale siempre del token**, nunca de los datos de la petición. Los servicios comprueban que la cuenta es suya.
@@ -179,7 +207,7 @@ Limitaciones conocidas:
 ./mvnw test
 ```
 
-Usan su propio Oracle temporal, que se crea y se borra solo. Necesitan Docker, pero no `.env` ni el Oracle de desarrollo.
+Usan su propio Oracle temporal, que se crea y se borra solo. Necesitan Docker, pero no `.env` ni el Oracle de desarrollo. GitHub Actions los ejecuta en cada cambio.
 
 ## Si algo falla
 
