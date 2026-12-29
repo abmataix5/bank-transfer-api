@@ -21,6 +21,21 @@ spring:
     hibernate:
       # Hibernate no toca las tablas: solo comprueba que coinciden con las entidades.
       ddl-auto: validate
+    properties:
+      # Filas que se traen de Oracle en cada viaje. El driver solo trae 10 por defecto.
+      "[hibernate.jdbc.fetch_size]": 100
+
+  flyway:
+    # Los datos de ejemplo van aparte para poder dejarlos fuera de un entorno real.
+    locations: classpath:db/migration,classpath:db/datos-ejemplo
+
+  data:
+    web:
+      pageable:
+        page-parameter: pagina
+        size-parameter: tamano
+        default-page-size: 20
+        max-page-size: 100
 
 management:
   endpoint:
