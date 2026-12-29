@@ -2,6 +2,7 @@ package com.bancodemo.transferencias.dto;
 
 import java.math.BigDecimal;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -15,6 +16,7 @@ public record SolicitudTransferencia(
         @NotBlank(message = "Indica la cuenta de destino")
         String destino,
 
+        @Schema(type = "string", example = "25.50")
         @NotNull(message = "Indica el importe")
         @Positive(message = "El importe tiene que ser mayor que cero")
         @Digits(integer = 13, fraction = 2, message = "El importe admite 13 cifras enteras y 2 decimales como máximo")

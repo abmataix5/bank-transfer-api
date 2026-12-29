@@ -51,6 +51,15 @@ seguridad:
     # Un token no se puede anular, así que dura poco.
     duracion: 15m
 
+# La documentación de la API solo se publica con el perfil "desarrollo".
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  # Cada endpoint declara sus errores. Si no, todos aparecerían en todos.
+  override-with-generic-response: false
+
 management:
   endpoint:
     health:

@@ -1,4 +1,10 @@
-# Perfil "desarrollo": lo activa ./mvnw spring-boot:run. Añade cuentas y usuarios ficticios.
+# Perfil "desarrollo": lo activa ./mvnw spring-boot:run. Añade datos ficticios y la documentación.
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/datos-ejemplo
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

@@ -36,6 +36,9 @@ class ConfiguracionDeSeguridad {
                 .authorizeHttpRequests(rutas -> rutas
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        // Fuera del perfil "desarrollo" estas rutas no existen y responden 404.
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
+                        .permitAll()
                         .requestMatchers("/cuentas/**", "/transferencias/**").hasRole(Rol.CLIENTE.name())
                         .requestMatchers("/auditoria/**").hasRole(Rol.AUDITOR.name())
                         .anyRequest().authenticated())
