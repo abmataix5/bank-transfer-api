@@ -2,19 +2,17 @@ package com.bancodemo.transferencias.servicio;
 
 import java.util.List;
 
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bancodemo.transferencias.dominio.Cuenta;
-import com.bancodemo.transferencias.dominio.TipoCuenta;
 import com.bancodemo.transferencias.dto.CuentaRespuesta;
 import com.bancodemo.transferencias.dto.MovimientoRespuesta;
 import com.bancodemo.transferencias.dto.PaginaRespuesta;
 import com.bancodemo.transferencias.repositorio.ApunteRepository;
 import com.bancodemo.transferencias.repositorio.CuentaRepository;
 
-/** Consultas de cuentas de clientes. La cuenta interna del banco no se muestra. */
+/** Cada cliente consulta solo sus cuentas. Una ajena responde igual que una que no existe. */
 @Service
 @Transactional(readOnly = true)
 public class ConsultaCuentasService {
@@ -27,21 +25,19 @@ public class ConsultaCuentasService {
         this.apuntes = apuntes;
     }
 
-    public List<CuentaRespuesta> listarCuentas() {
-        return cuentas.findByTipoOrderByNumero(TipoCuenta.CLIENTE).stream()
+    public List<CuentaRespuesta> listarCuentas(String usuario) {
+        return cuentas.findByUsuarioNombreOrderByNumero(usuario).stream()
                 .map(CuentaRespuesta::de)
                 .toList();
     }
 
-    public PaginaRespuesta<MovimientoRespuesta> listarMovimientos(String numero, int pagina, int tamano) {
-        Cuenta cuenta = cuentas.findByNumeroAndTipo(numero, TipoCuenta.CLIENTE)
+    public PaginaRespuesta<MovimientoRespuesta> listarMovimientos(
+            String usuario, String numero, int pagina, int tamano) {
+        Cuenta cuenta = cuentas.findByNumeroAndUsuarioNombre(numero, usuario)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La cuenta no existe"));
 
-        // JPA cuenta las filas que se salta con un int. Más allá de ese límite no hay datos: se devuelve una página vacía.
-        int paginaPosible = Math.min(pagina, Integer.MAX_VALUE / tamano);
-
         return PaginaRespuesta.de(apuntes
-                .findByCuentaOrderByIdDesc(cuenta, PageRequest.of(paginaPosible, tamano))
+                .findByCuentaOrderByIdDesc(cuenta, Paginas.de(pagina, tamano))
                 .map(MovimientoRespuesta::de));
     }
 }

@@ -15,9 +15,9 @@ import jakarta.persistence.QueryHint;
 
 public interface CuentaRepository extends JpaRepository<Cuenta, Long> {
 
-    List<Cuenta> findByTipoOrderByNumero(TipoCuenta tipo);
+    List<Cuenta> findByUsuarioNombreOrderByNumero(String usuario);
 
-    Optional<Cuenta> findByNumeroAndTipo(String numero, TipoCuenta tipo);
+    Optional<Cuenta> findByNumeroAndUsuarioNombre(String numero, String usuario);
 
     /**
      * Bloquea la cuenta (SELECT ... FOR UPDATE) hasta que termina la transacción.

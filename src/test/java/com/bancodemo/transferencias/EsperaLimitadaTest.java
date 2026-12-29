@@ -26,6 +26,9 @@ class EsperaLimitadaTest {
     private CuentasDePrueba cuentas;
 
     @Autowired
+    private Sesiones sesiones;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -53,8 +56,10 @@ class EsperaLimitadaTest {
         UUID clave = UUID.randomUUID();
 
         MockHttpServletResponse respuesta = transaccion.execute(estado -> {
-            jdbc.update("INSERT INTO claves_idempotencia (clave, huella) VALUES (HEXTORAW(?), HEXTORAW(?))",
-                    clave.toString().replace("-", ""), "00".repeat(32));
+            jdbc.update("""
+                    INSERT INTO claves_idempotencia (usuario_id, clave, huella)
+                    SELECT id, HEXTORAW(?), HEXTORAW(?) FROM usuarios WHERE nombre = ?
+                    """, clave.toString().replace("-", ""), "00".repeat(32), CuentasDePrueba.CLIENTE);
             estado.setRollbackOnly();
             return transferirDesdeOtroHilo(clave, origen, destino);
         });
@@ -74,6 +79,7 @@ class EsperaLimitadaTest {
     // En el mismo hilo, la petición entraría en la transacción del test y no encontraría nada bloqueado.
     private MockHttpServletResponse transferirDesdeOtroHilo(UUID clave, String origen, String destino) {
         Callable<MockHttpServletResponse> peticion = () -> mockMvc.perform(post("/transferencias")
+                        .with(sesiones.de(CuentasDePrueba.CLIENTE))
                         .header("Idempotency-Key", clave)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

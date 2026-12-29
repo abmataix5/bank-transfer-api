@@ -32,8 +32,8 @@ class RestriccionesDeOracleTest {
     @Test
     void elNumeroDeCuentaNoSeRepite() {
         assertThatThrownBy(() -> jdbc.update("""
-                INSERT INTO cuentas (numero, titular, tipo, estado, saldo)
-                VALUES (?, 'Otra persona', 'CLIENTE', 'ACTIVA', 0)
+                INSERT INTO cuentas (numero, titular, tipo, estado, saldo, usuario_id)
+                SELECT ?, 'Otra persona', 'CLIENTE', 'ACTIVA', 0, id FROM usuarios WHERE nombre = 'luis'
                 """, ANA_CORRIENTE))
                 .hasMessageContaining("UK_CUENTAS_NUMERO");
     }
@@ -69,11 +69,33 @@ class RestriccionesDeOracleTest {
 
     @Test
     void unaClaveDeIdempotenciaNoSeGuardaSinSuTransferencia() {
-        jdbc.update("INSERT INTO claves_idempotencia (clave, huella) VALUES (SYS_GUID(), HEXTORAW(?))", "00".repeat(32));
+        jdbc.update("""
+                INSERT INTO claves_idempotencia (usuario_id, clave, huella)
+                SELECT id, SYS_GUID(), HEXTORAW(?) FROM usuarios WHERE nombre = 'ana'
+                """, "00".repeat(32));
 
         // Hace ahora la comprobación que Oracle deja para el momento de confirmar.
         assertThatThrownBy(() -> jdbc.execute("SET CONSTRAINTS ALL IMMEDIATE"))
                 .hasMessageContaining("CK_CLAVES_IDEMPOTENCIA_TRANSF");
+    }
+
+    @Test
+    void unaCuentaDeClienteTieneQueTenerUsuario() {
+        assertThatThrownBy(() -> jdbc.update("UPDATE cuentas SET usuario_id = NULL WHERE numero = ?", ANA_CORRIENTE))
+                .hasMessageContaining("CK_CUENTAS_USUARIO");
+    }
+
+    @Test
+    void laAuditoriaNoSeModificaNiSeBorra() {
+        jdbc.update("""
+                INSERT INTO auditoria (fecha, accion, resultado, motivo)
+                VALUES (SYSTIMESTAMP, 'INICIO_SESION', 'RECHAZADO', 'USUARIO_DESCONOCIDO')
+                """);
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE auditoria SET motivo = 'OTRO'"))
+                .hasMessageContaining("ORA-20002");
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM auditoria"))
+                .hasMessageContaining("ORA-20002");
     }
 
     @Test

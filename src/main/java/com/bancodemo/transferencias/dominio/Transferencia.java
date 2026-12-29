@@ -43,12 +43,18 @@ public class Transferencia {
     @Column(nullable = false, updatable = false)
     private Instant fecha;
 
+    /** Quién la ordenó. Vacío en los movimientos del propio banco. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id", updatable = false)
+    private Usuario usuario;
+
     /** Lo necesita JPA para reconstruir la entidad. */
     protected Transferencia() {
     }
 
-    public Transferencia(Cuenta origen, Cuenta destino, BigDecimal importe, String concepto) {
+    public Transferencia(Usuario usuario, Cuenta origen, Cuenta destino, BigDecimal importe, String concepto) {
         this.identificador = UUID.randomUUID();
+        this.usuario = usuario;
         this.origen = origen;
         this.destino = destino;
         this.importe = importe;
@@ -57,12 +63,20 @@ public class Transferencia {
         this.fecha = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
+    public boolean puedeVerla(Usuario otro) {
+        return origen.perteneceA(otro) || destino.perteneceA(otro);
+    }
+
     public Long getId() {
         return id;
     }
 
     public UUID getIdentificador() {
         return identificador;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
     }
 
     public Cuenta getOrigen() {

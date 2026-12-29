@@ -29,8 +29,8 @@ spring:
       "[hibernate.jdbc.fetch_size]": 100
 
   flyway:
-    # Los datos de ejemplo van aparte para poder dejarlos fuera de un entorno real.
-    locations: classpath:db/migration,classpath:db/datos-ejemplo
+    # Sin datos de ejemplo: solo los añade el perfil "desarrollo".
+    locations: classpath:db/migration
 
   data:
     web:
@@ -39,6 +39,17 @@ spring:
         size-parameter: tamano
         default-page-size: 20
         max-page-size: 100
+
+logging:
+  pattern:
+    # Identificador de la petición, el mismo que aparece en la auditoría
+    correlation: "[%X{peticion:-}] "
+
+seguridad:
+  jwt:
+    clave: ${JWT_CLAVE}
+    # Un token no se puede anular, así que dura poco.
+    duracion: 15m
 
 management:
   endpoint:

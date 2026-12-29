@@ -26,6 +26,9 @@ class ConcurrenciaTest {
     @Autowired
     private CuentasDePrueba cuentas;
 
+    @Autowired
+    private Sesiones sesiones;
+
     @RepeatedTest(REPETICIONES)
     void veinteTransferenciasALaVezNoGastanMasDeLoQueHay() throws Exception {
         String origen = cuentas.crear("100.00");
@@ -63,6 +66,7 @@ class ConcurrenciaTest {
 
     private Callable<Integer> transferir(String origen, String destino) {
         return () -> mockMvc.perform(post("/transferencias")
+                        .with(sesiones.de(CuentasDePrueba.CLIENTE))
                         .header("Idempotency-Key", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

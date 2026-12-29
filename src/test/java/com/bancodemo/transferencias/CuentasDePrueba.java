@@ -1,6 +1,7 @@
 package com.bancodemo.transferencias;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -15,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 @TestComponent
 class CuentasDePrueba {
 
+    /** Titular de las cuentas cuando al test no le importa de quién son. */
+    static final String CLIENTE = "cliente-de-prueba";
+
     private static final AtomicLong SIGUIENTE = new AtomicLong(1);
 
     private final JdbcTemplate jdbc;
@@ -23,11 +27,30 @@ class CuentasDePrueba {
         this.jdbc = jdbc;
     }
 
+    /** Crea un cliente nuevo y devuelve su nombre. */
+    String crearCliente() {
+        return crearCliente("sin-contrasena");
+    }
+
+    String crearCliente(String claveHash) {
+        String nombre = "cliente-" + SIGUIENTE.getAndIncrement();
+        guardarCliente(nombre, claveHash);
+        return nombre;
+    }
+
     @Transactional
     String crear(String saldoInicial) {
+        guardarCliente(CLIENTE, "sin-contrasena");
+        return crearPara(CLIENTE, saldoInicial);
+    }
+
+    @Transactional
+    String crearPara(String usuario, String saldoInicial) {
         String numero = "ES00%020d".formatted(SIGUIENTE.getAndIncrement());
-        jdbc.update("INSERT INTO cuentas (numero, titular, tipo, estado) VALUES (?, 'Cliente de prueba', 'CLIENTE', 'ACTIVA')",
-                numero);
+        jdbc.update("""
+                INSERT INTO cuentas (numero, titular, tipo, estado, usuario_id)
+                SELECT ?, 'Cliente de prueba', 'CLIENTE', 'ACTIVA', id FROM usuarios WHERE nombre = ?
+                """, numero, usuario);
 
         BigDecimal importe = new BigDecimal(saldoInicial);
         if (importe.signum() > 0) {
@@ -73,6 +96,20 @@ class CuentasDePrueba {
 
     BigDecimal dineroTotal() {
         return jdbc.queryForObject("SELECT SUM(saldo) FROM cuentas", BigDecimal.class);
+    }
+
+    List<String> auditoriaDe(String usuario) {
+        return jdbc.queryForList("""
+                SELECT a.accion || ' ' || a.resultado || ' ' || COALESCE(a.motivo, '-')
+                FROM auditoria a JOIN usuarios u ON u.id = a.usuario_id WHERE u.nombre = ? ORDER BY a.id
+                """, String.class, usuario);
+    }
+
+    private void guardarCliente(String nombre, String claveHash) {
+        jdbc.update("""
+                INSERT INTO usuarios (nombre, clave_hash, rol)
+                SELECT ?, ?, 'CLIENTE' FROM dual WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE nombre = ?)
+                """, nombre, claveHash, nombre);
     }
 
     private void ingresarDesdeElBanco(String numero, BigDecimal importe) {

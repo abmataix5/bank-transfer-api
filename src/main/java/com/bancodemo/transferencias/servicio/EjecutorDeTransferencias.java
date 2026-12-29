@@ -15,6 +15,7 @@ import com.bancodemo.transferencias.dominio.EstadoCuenta;
 import com.bancodemo.transferencias.dominio.TipoApunte;
 import com.bancodemo.transferencias.dominio.TipoCuenta;
 import com.bancodemo.transferencias.dominio.Transferencia;
+import com.bancodemo.transferencias.dominio.Usuario;
 import com.bancodemo.transferencias.dto.SolicitudTransferencia;
 import com.bancodemo.transferencias.dto.TransferenciaRespuesta;
 import com.bancodemo.transferencias.repositorio.ApunteRepository;
@@ -22,7 +23,7 @@ import com.bancodemo.transferencias.repositorio.ClaveIdempotenciaRepository;
 import com.bancodemo.transferencias.repositorio.CuentaRepository;
 import com.bancodemo.transferencias.repositorio.TransferenciaRepository;
 
-/** Mueve el dinero. Clave, transferencia, apuntes y saldos van en la misma transacción: o queda todo o nada. */
+/** Mueve el dinero. Clave, transferencia, apuntes, saldos y auditoría van en la misma transacción: o queda todo o nada. */
 @Component
 class EjecutorDeTransferencias {
 
@@ -30,27 +31,30 @@ class EjecutorDeTransferencias {
     private final TransferenciaRepository transferencias;
     private final ApunteRepository apuntes;
     private final ClaveIdempotenciaRepository claves;
+    private final AuditoriaService auditoria;
 
     EjecutorDeTransferencias(CuentaRepository cuentas, TransferenciaRepository transferencias,
-            ApunteRepository apuntes, ClaveIdempotenciaRepository claves) {
+            ApunteRepository apuntes, ClaveIdempotenciaRepository claves, AuditoriaService auditoria) {
         this.cuentas = cuentas;
         this.transferencias = transferencias;
         this.apuntes = apuntes;
         this.claves = claves;
+        this.auditoria = auditoria;
     }
 
     @Transactional
-    public TransferenciaRespuesta ejecutar(UUID clave, byte[] huella, SolicitudTransferencia solicitud) {
+    public TransferenciaRespuesta ejecutar(
+            Usuario usuario, UUID clave, byte[] huella, SolicitudTransferencia solicitud) {
         // Primero las cuentas: su bloqueo tiene un límite de espera y el de una clave repetida no.
-        CuentasBloqueadas bloqueadas = bloquear(solicitud.origen(), solicitud.destino());
+        CuentasBloqueadas bloqueadas = bloquear(usuario, solicitud.origen(), solicitud.destino());
         // Antes de mirar el saldo: si la petición es repetida, la original puede haberlo gastado ya.
-        ClaveIdempotencia claveGuardada = reservar(clave, huella);
+        ClaveIdempotencia claveGuardada = reservar(usuario, clave, huella);
         Cuenta origen = bloqueadas.origen();
         Cuenta destino = bloqueadas.destino();
         comprobar(origen, destino, solicitud.importe());
 
         Transferencia transferencia = transferencias.save(
-                new Transferencia(origen, destino, solicitud.importe(), solicitud.concepto()));
+                new Transferencia(usuario, origen, destino, solicitud.importe(), solicitud.concepto()));
         claveGuardada.asignar(transferencia);
 
         origen.restar(solicitud.importe());
@@ -59,13 +63,14 @@ class EjecutorDeTransferencias {
         destino.sumar(solicitud.importe());
         apuntes.save(new Apunte(transferencia, destino, TipoApunte.HABER));
 
+        auditoria.transferenciaHecha(usuario, transferencia.getIdentificador());
         return TransferenciaRespuesta.de(transferencia);
     }
 
     /** La restricción única de Oracle decide qué petición llega primero, aunque haya varias copias de la API. */
-    private ClaveIdempotencia reservar(UUID clave, byte[] huella) {
+    private ClaveIdempotencia reservar(Usuario usuario, UUID clave, byte[] huella) {
         try {
-            return claves.saveAndFlush(new ClaveIdempotencia(clave, huella));
+            return claves.saveAndFlush(new ClaveIdempotencia(usuario, clave, huella));
         } catch (DataIntegrityViolationException ex) {
             throw new ClaveRepetidaException(ex);
         }
@@ -75,7 +80,7 @@ class EjecutorDeTransferencias {
      * Bloquea siempre primero la cuenta con el número menor. Si cada transferencia empezara por su origen,
      * una de A a B y otra de B a A podrían quedarse esperando la una a la otra.
      */
-    private CuentasBloqueadas bloquear(String numeroOrigen, String numeroDestino) {
+    private CuentasBloqueadas bloquear(Usuario usuario, String numeroOrigen, String numeroDestino) {
         Optional<Cuenta> origen;
         Optional<Cuenta> destino;
         if (numeroOrigen.compareTo(numeroDestino) < 0) {
@@ -86,7 +91,8 @@ class EjecutorDeTransferencias {
             origen = bloquear(numeroOrigen);
         }
         return new CuentasBloqueadas(
-                origen.orElseThrow(() -> new TransferenciaRechazadaException(MotivoRechazo.ORIGEN_NO_ENCONTRADO)),
+                // Una cuenta de otra persona responde igual que una que no existe.
+                origen.filter(cuenta -> cuenta.perteneceA(usuario)).orElseThrow(() -> new TransferenciaRechazadaException(MotivoRechazo.ORIGEN_NO_ENCONTRADO)),
                 destino.orElseThrow(() -> new TransferenciaRechazadaException(MotivoRechazo.DESTINO_NO_DISPONIBLE)));
     }
 

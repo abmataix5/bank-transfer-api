@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,13 +31,16 @@ public class TransferenciaController {
 
     @PostMapping
     public ResponseEntity<TransferenciaRespuesta> transferir(
-            @RequestHeader("Idempotency-Key") UUID clave, @Valid @RequestBody SolicitudTransferencia solicitud) {
-        TransferenciaRespuesta transferencia = transferencias.transferir(clave, solicitud);
+            @AuthenticationPrincipal(expression = "subject") String usuario,
+            @RequestHeader("Idempotency-Key") UUID clave,
+            @Valid @RequestBody SolicitudTransferencia solicitud) {
+        TransferenciaRespuesta transferencia = transferencias.transferir(usuario, clave, solicitud);
         return ResponseEntity.created(URI.create("/transferencias/" + transferencia.id())).body(transferencia);
     }
 
     @GetMapping("/{id}")
-    public TransferenciaRespuesta consultar(@PathVariable UUID id) {
-        return transferencias.consultar(id);
+    public TransferenciaRespuesta consultar(
+            @AuthenticationPrincipal(expression = "subject") String usuario, @PathVariable UUID id) {
+        return transferencias.consultar(usuario, id);
     }
 }

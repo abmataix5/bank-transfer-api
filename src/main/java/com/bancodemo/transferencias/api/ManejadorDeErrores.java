@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.bancodemo.transferencias.servicio.AccesoDenegadoException;
 import com.bancodemo.transferencias.servicio.MotivoRechazo;
 import com.bancodemo.transferencias.servicio.RecursoNoEncontradoException;
 import com.bancodemo.transferencias.servicio.TransferenciaRechazadaException;
@@ -46,6 +49,24 @@ class ManejadorDeErrores extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ProblemDetail recursoNoEncontrado(RecursoNoEncontradoException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail accesoDenegado(AccesoDenegadoException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> sinIdentificar(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(ProblemDetail.forStatusAndDetail(
+                        HttpStatus.UNAUTHORIZED, "Falta el token de acceso, no es válido o ha caducado"));
+    }
+
+    @ExceptionHandler
+    ProblemDetail sinPermiso(AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Tu usuario no puede hacer esta operación");
     }
 
     /** Cuenta ocupada demasiado tiempo u Oracle sin responder. Repetir con la misma clave no duplica la transferencia. */

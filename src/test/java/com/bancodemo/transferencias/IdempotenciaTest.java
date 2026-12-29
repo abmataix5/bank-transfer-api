@@ -27,6 +27,9 @@ class IdempotenciaTest {
     @Autowired
     private CuentasDePrueba cuentas;
 
+    @Autowired
+    private Sesiones sesiones;
+
     @Test
     void repetirLaPeticionDevuelveLaTransferenciaOriginalSinMoverMasDinero() throws Exception {
         String origen = cuentas.crear("100.00");
@@ -88,7 +91,8 @@ class IdempotenciaTest {
 
     @Test
     void laClaveEsObligatoria() throws Exception {
-        mockMvc.perform(post("/transferencias").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/transferencias")
+                        .with(sesiones.de(CuentasDePrueba.CLIENTE)).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpo(cuentas.crear("10"), cuentas.crear("0"), "1")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
@@ -121,6 +125,7 @@ class IdempotenciaTest {
 
     private ResultActions transferir(String clave, String origen, String destino, String importe) throws Exception {
         return mockMvc.perform(post("/transferencias")
+                        .with(sesiones.de(CuentasDePrueba.CLIENTE))
                 .header("Idempotency-Key", clave)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(cuerpo(origen, destino, importe)));

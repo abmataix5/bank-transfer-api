@@ -33,6 +33,9 @@ class FalloAMitadTest {
     private CuentasDePrueba cuentas;
 
     @Autowired
+    private Sesiones sesiones;
+
+    @Autowired
     private EntityManager entityManager;
 
     @MockitoSpyBean
@@ -40,7 +43,8 @@ class FalloAMitadTest {
 
     @Test
     void siFallaEntreElDebeYElHaberNoQuedaNadaGuardado() throws Exception {
-        String origen = cuentas.crear("100.00");
+        String cliente = cuentas.crearCliente();
+        String origen = cuentas.crearPara(cliente, "100.00");
         String destino = cuentas.crear("0");
         int apuntesAntes = cuentas.apuntes(origen);
         UUID clave = UUID.randomUUID();
@@ -58,6 +62,7 @@ class FalloAMitadTest {
         }).when(apuntes).save(argThat(apunte -> apunte != null && apunte.getTipo() == TipoApunte.HABER));
 
         mockMvc.perform(post("/transferencias")
+                        .with(sesiones.de(cliente))
                         .header("Idempotency-Key", clave)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -74,5 +79,6 @@ class FalloAMitadTest {
         assertThat(cuentas.apuntes(origen)).isEqualTo(apuntesAntes);
         assertThat(cuentas.apuntes(destino)).isZero();
         assertThat(cuentas.existeLaClave(clave)).as("la clave queda libre para reintentar").isFalse();
+        assertThat(cuentas.auditoriaDe(cliente)).as("no se anota lo que no ha ocurrido").isEmpty();
     }
 }

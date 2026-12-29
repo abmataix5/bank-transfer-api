@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
@@ -20,6 +21,10 @@ public class ClaveIdempotencia {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false, updatable = false)
+    private Usuario usuario;
 
     @Column(nullable = false, updatable = false)
     private UUID clave;
@@ -35,7 +40,8 @@ public class ClaveIdempotencia {
     protected ClaveIdempotencia() {
     }
 
-    public ClaveIdempotencia(UUID clave, byte[] huella) {
+    public ClaveIdempotencia(Usuario usuario, UUID clave, byte[] huella) {
+        this.usuario = usuario;
         this.clave = clave;
         this.huella = huella.clone();
     }
@@ -46,6 +52,10 @@ public class ClaveIdempotencia {
 
     public Long getId() {
         return id;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
     }
 
     public UUID getClave() {

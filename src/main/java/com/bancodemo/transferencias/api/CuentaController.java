@@ -3,6 +3,7 @@ package com.bancodemo.transferencias.api;
 import java.util.List;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,13 +25,15 @@ public class CuentaController {
     }
 
     @GetMapping
-    public List<CuentaRespuesta> listar() {
-        return consultas.listarCuentas();
+    public List<CuentaRespuesta> listar(@AuthenticationPrincipal(expression = "subject") String usuario) {
+        return consultas.listarCuentas(usuario);
     }
 
     // Solo se usan la página y el tamaño: el orden de los movimientos no lo elige el cliente.
     @GetMapping("/{numero}/movimientos")
-    public PaginaRespuesta<MovimientoRespuesta> movimientos(@PathVariable String numero, Pageable pagina) {
-        return consultas.listarMovimientos(numero, pagina.getPageNumber(), pagina.getPageSize());
+    public PaginaRespuesta<MovimientoRespuesta> movimientos(
+            @AuthenticationPrincipal(expression = "subject") String usuario,
+            @PathVariable String numero, Pageable pagina) {
+        return consultas.listarMovimientos(usuario, numero, pagina.getPageNumber(), pagina.getPageSize());
     }
 }

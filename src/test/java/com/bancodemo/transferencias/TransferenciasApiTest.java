@@ -30,6 +30,9 @@ class TransferenciasApiTest {
     @Autowired
     private CuentasDePrueba cuentas;
 
+    @Autowired
+    private Sesiones sesiones;
+
     @Test
     void mueveElDineroYDevuelveLaTransferencia() throws Exception {
         String origen = cuentas.crear("100.00");
@@ -48,7 +51,7 @@ class TransferenciasApiTest {
         assertThat(cuentas.saldo(origen)).isEqualByComparingTo("69.75");
         assertThat(cuentas.saldo(destino)).isEqualByComparingTo("35.75");
 
-        mockMvc.perform(get(url))
+        consultar(url)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.origen").value(origen))
                 .andExpect(jsonPath("$.importe").value("30.25"));
@@ -61,11 +64,11 @@ class TransferenciasApiTest {
 
         transferir(origen, destino, "40", "Libros").andExpect(status().isCreated());
 
-        mockMvc.perform(get("/cuentas/{numero}/movimientos", origen))
+        consultar("/cuentas/{numero}/movimientos", origen)
                 .andExpect(jsonPath("$.elementos[0].tipo").value("DEBE"))
                 .andExpect(jsonPath("$.elementos[0].importe").value("40.00"))
                 .andExpect(jsonPath("$.elementos[0].saldoPosterior").value("60.00"));
-        mockMvc.perform(get("/cuentas/{numero}/movimientos", destino))
+        consultar("/cuentas/{numero}/movimientos", destino)
                 .andExpect(jsonPath("$.elementos[0].tipo").value("HABER"))
                 .andExpect(jsonPath("$.elementos[0].importe").value("40.00"))
                 .andExpect(jsonPath("$.elementos[0].saldoPosterior").value("40.00"));
@@ -185,11 +188,15 @@ class TransferenciasApiTest {
 
     @Test
     void losErroresDeRutaYMetodoUsanElMismoFormato() throws Exception {
-        esProblema(mockMvc.perform(get("/transferencias")), 405);
-        esProblema(mockMvc.perform(get("/no-existe")), 404);
-        esProblema(mockMvc.perform(get("/transferencias/{id}", "no-es-un-uuid")), 400);
-        esProblema(mockMvc.perform(get("/transferencias/{id}", "00000000-0000-4000-8000-000000000000")), 404);
-        esProblema(mockMvc.perform(get("/cuentas/{numero}/movimientos", NO_EXISTE)), 404);
+        esProblema(consultar("/transferencias"), 405);
+        esProblema(consultar("/no-existe"), 404);
+        esProblema(consultar("/transferencias/{id}", "no-es-un-uuid"), 400);
+        esProblema(consultar("/transferencias/{id}", "00000000-0000-4000-8000-000000000000"), 404);
+        esProblema(consultar("/cuentas/{numero}/movimientos", NO_EXISTE), 404);
+    }
+
+    private ResultActions consultar(String ruta, Object... datos) throws Exception {
+        return mockMvc.perform(get(ruta, datos).with(sesiones.de(CuentasDePrueba.CLIENTE)));
     }
 
     private ResultActions transferir(String origen, String destino, String importe, String concepto) throws Exception {
@@ -200,6 +207,7 @@ class TransferenciasApiTest {
 
     private ResultActions enviar(String cuerpo) throws Exception {
         return mockMvc.perform(post("/transferencias")
+                        .with(sesiones.de(CuentasDePrueba.CLIENTE))
                 .header("Idempotency-Key", UUID.randomUUID())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(cuerpo));
