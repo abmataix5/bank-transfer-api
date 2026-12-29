@@ -14,6 +14,9 @@ spring:
     hikari:
       # Si Oracle no responde, avisa en 5 segundos. Por defecto esperaría 30.
       connection-timeout: 5000
+      data-source-properties:
+        # Milisegundos sin respuesta de Oracle antes de cortar la conexión. Por defecto esperaría siempre.
+        "[oracle.jdbc.ReadTimeout]": 10000
 
   jpa:
     # Las consultas se hacen en el servicio, no mientras se genera la respuesta.
