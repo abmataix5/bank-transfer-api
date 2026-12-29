@@ -1,0 +1,15 @@
+# Contraseñas y claves: solo se sube .env.example
+.env
+
+# Lo que genera Maven
+target/
+.mvn/wrapper/maven-wrapper.jar
+
+# Editores y sistema
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+.DS_Store
