@@ -35,7 +35,7 @@ public class ConsultaCuentasService {
 
     public PaginaRespuesta<MovimientoRespuesta> listarMovimientos(String numero, int pagina, int tamano) {
         Cuenta cuenta = cuentas.findByNumeroAndTipo(numero, TipoCuenta.CLIENTE)
-                .orElseThrow(CuentaNoEncontradaException::new);
+                .orElseThrow(() -> new RecursoNoEncontradoException("La cuenta no existe"));
 
         // JPA cuenta las filas que se salta con un int. Más allá de ese límite no hay datos: se devuelve una página vacía.
         int paginaPosible = Math.min(pagina, Integer.MAX_VALUE / tamano);
